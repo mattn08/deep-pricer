@@ -15,7 +15,10 @@ concurrency:
 jobs:
   linux:
     name: linux / ${{ matrix.preset }}
-    runs-on: ubuntu-latest
+    # Pinned rather than ubuntu-latest. The image fixes the gcc, clang and
+    # clang-tidy major versions, so a new compiler warning or lint check arrives
+    # as a deliberate bump here, not as a red build on an unrelated PR.
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -47,7 +50,8 @@ jobs:
 
   lint:
     name: lint / clang-tidy
-    runs-on: ubuntu-latest
+    # Pinned for the same reason as the linux job; 26.04 installs clang-tidy 21.
+    runs-on: ubuntu-26.04
 
     steps:
       - uses: actions/checkout@v7
