@@ -1,22 +1,11 @@
-// analytic.cpp : deliberately unimplemented.
-//
-// Every definition here throws. The mathematics is yours to write; this file
-// exists only so the library links and the harness around it can be proven to
-// work. Parameter names are omitted so the unused-parameter warning does not
-// fire while the bodies are stubs — restore them as you implement each one.
+// analytic.cpp : closed-form prices, the oracle every later step is measured against.
 
 #include "analytic.h"
 
 #include <cmath>
-#include <stdexcept>
-#include <string>
 
 namespace deep_pricer {
 namespace {
-
-[[noreturn]] void not_implemented(const char* what) {
-  throw std::logic_error(std::string("not implemented: ") + what);
-}
 
 inline constexpr double kInvSqrt2 = 0.707106781186547524400844362104849039;
 
