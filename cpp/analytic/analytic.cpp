@@ -74,8 +74,8 @@ double up_and_out_call(double S, double K, double H, double rebate, double T, do
 	
 	auto A = phi * S * std::exp((b - r) * T) * norm_cdf(phi * x1) - phi * K  * std::exp(-r * T) * norm_cdf(phi * x1 - phi * sigma * std::sqrt(T));
 	auto B = phi * S * std::exp((b - r) * T) * norm_cdf(phi * x2) - phi * K * std::exp(-r * T) * norm_cdf(phi * x2 - phi * sigma * std::sqrt(T));
-	auto C = phi * S * std::exp((b - r) * T) * std::pow(H / S, 2 * (mu + 1)) * norm_cdf(eta * y1) - phi * K * std::exp(-r * T) * norm_cdf(eta * y1 - eta * sigma * std::sqrt(T));
-	auto D = phi * S * std::exp((b - r) * T) * std::pow(H / S, 2 * (mu + 1)) * norm_cdf(eta * y2) - phi * K * std::exp(-r * T) * norm_cdf(eta * y2 - eta * sigma * std::sqrt(T));
+	auto C = phi * S * std::exp((b - r) * T) * std::pow(H / S, 2 * (mu + 1)) * norm_cdf(eta * y1) - phi * K * std::exp(-r * T) * std::pow(H / S, 2 * mu) * norm_cdf(eta * y1 - eta * sigma * std::sqrt(T));
+	auto D = phi * S * std::exp((b - r) * T) * std::pow(H / S, 2 * (mu + 1)) * norm_cdf(eta * y2) - phi * K * std::exp(-r * T) * std::pow(H / S, 2 * mu) * norm_cdf(eta * y2 - eta * sigma * std::sqrt(T));
 
 	auto F = rebate * (std::pow(H / S, mu + lambda) * norm_cdf(eta * z) + std::pow(H / S, mu - lambda) * norm_cdf(eta * z - 2 * eta * lambda * sigma * std::sqrt(T)));
 
