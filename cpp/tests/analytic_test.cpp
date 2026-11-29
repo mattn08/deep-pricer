@@ -113,6 +113,14 @@ TEST(AnalyticInvariant, DISABLED_DistantBarrierRecoversVanilla) {
   FAIL() << "assert up_and_out_call with H -> large equals black_scholes_call";
 }
 
+// The up-and-in mirror of the case above. Spot already at or above the barrier
+// means the option knocked in on arrival, so it is the vanilla call exactly. The
+// rebate is paid only if the barrier is never touched, so here it is never paid:
+// check with a non-zero rebate, which catches a formula that adds the rebate term.
+TEST(AnalyticInvariant, DISABLED_UpAndInSpotAtBarrierIsVanilla) {
+  FAIL() << "assert up_and_in_call with S >= H equals black_scholes_call, for any rebate";
+}
+
 // in + out == vanilla, with zero rebate. The best available check on the eta/phi
 // sign conventions, and the reason up_and_in_call is worth writing now.
 TEST(AnalyticInvariant, DISABLED_InOutParity) {
