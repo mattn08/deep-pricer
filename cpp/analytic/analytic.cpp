@@ -91,7 +91,8 @@ double up_and_out_call(double S, double K, double H, double rebate, double T, do
 	}
 }
 
-double up_and_in_call(double, double, double, double, double, double, double, double) {
+double up_and_in_call(double S, double K, double H, double rebate, double T, double r,
+	double b, double sigma) {
 
 	// Up-and-in call, S < H (Haug, standard barrier options).
 	//   Payoff: max(S - K, 0) if S reaches H before T, else the rebate, paid at T.
@@ -99,7 +100,32 @@ double up_and_in_call(double, double, double, double, double, double, double, do
 	//   K < H:  c_ui = B - C + D + E        eta = -1, phi = 1
 	// Haug writes X for the strike and K for the rebate; here K is the strike.
 
-  not_implemented("up_and_in_call");
+
+	const auto eta = -1;
+	const auto phi = 1;
+	const auto sigma2 = sigma * sigma;
+	const auto mu = (b - sigma2 / 2) / sigma2;
+	const auto lambda = std::sqrt(mu * mu + 2 * r / sigma2);
+
+	const auto x1 = std::log(S / K) / (sigma * std::sqrt(T)) + (1 + mu) * sigma * std::sqrt(T);
+	const auto x2 = std::log(S / H) / (sigma * std::sqrt(T)) + (1 + mu) * sigma * std::sqrt(T);
+	const auto y1 = std::log(H * H / (S * K)) / (sigma * std::sqrt(T)) + (1 + mu) * sigma * std::sqrt(T);
+	const auto y2 = std::log(H / S) / (sigma * std::sqrt(T)) + (1 + mu) * sigma * std::sqrt(T);
+	const auto z = std::log(H / S) / (sigma * std::sqrt(T)) + lambda * sigma * std::sqrt(T);
+
+
+	auto A = phi * S * std::exp((b - r) * T) * norm_cdf(phi * x1) - phi * K * std::exp(-r * T) * norm_cdf(phi * x1 - phi * sigma * std::sqrt(T));
+	auto B = phi * S * std::exp((b - r) * T) * norm_cdf(phi * x2) - phi * K * std::exp(-r * T) * norm_cdf(phi * x2 - phi * sigma * std::sqrt(T));
+	auto C = phi * S * std::exp((b - r) * T) * std::pow(H / S, 2 * (mu + 1)) * norm_cdf(eta * y1) - phi * K * std::exp(-r * T) * std::pow(H / S, 2 * mu) * norm_cdf(eta * y1 - eta * sigma * std::sqrt(T));
+	auto D = phi * S * std::exp((b - r) * T) * std::pow(H / S, 2 * (mu + 1)) * norm_cdf(eta * y2) - phi * K * std::exp(-r * T) * std::pow(H / S, 2 * mu) * norm_cdf(eta * y2 - eta * sigma * std::sqrt(T));
+	auto E = rebate * (std::pow(H / S, mu + lambda) * norm_cdf(eta * z) + std::pow(H / S, mu - lambda) * norm_cdf(eta * z - 2 * eta * lambda * sigma * std::sqrt(T)));
+
+	if (K > H) {
+		return A + E;
+	}
+	else {
+		return B - C + D + E;
+	}
 }
 
 
