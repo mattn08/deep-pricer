@@ -46,7 +46,9 @@ Checks: >
 WarningsAsErrors: '*'
 
 # Diagnose our own headers, not the dependencies pulled into the build tree.
-HeaderFilterRegex: '.*/cpp/.*'
+# Either path separator, so a run on Windows checks our headers too instead of
+# silently skipping every one of them.
+HeaderFilterRegex: '.*[/\\]cpp[/\\].*'
 
 # Formatting is not enforced yet; no .clang-format exists to apply.
 FormatStyle: none
