@@ -59,6 +59,10 @@ double up_and_out_call(double S, double K, double H, double rebate, double T, do
 	//   K < H:  c_uo = A - B + C - D + F    eta = -1, phi = 1
 	// Haug writes X for the strike and K for the rebate; here K is the strike.
 
+	if (S > H) {
+		return rebate;
+	}
+
 	const auto eta = -1;
 	const auto phi = 1;
 	const auto sigma2 = sigma * sigma;
