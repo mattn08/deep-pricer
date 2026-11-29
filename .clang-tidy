@@ -29,11 +29,17 @@ Checks: >
   readability-static-definition-in-anonymous-namespace,
   readability-string-compare,
   readability-uniqueptr-delete-release,
-  -bugprone-easily-swappable-parameters
+  -bugprone-easily-swappable-parameters,
+  -portability-avoid-pragma-once
 
 # bugprone-easily-swappable-parameters is disabled above on purpose. A pricing
 # signature is a run of same-typed doubles (spot, strike, rate, vol, maturity);
 # the check fires on every one of them and the finding is never actionable.
+
+# portability-avoid-pragma-once is disabled too. It arrived in clang-tidy 21 and
+# came in through portability-*. Every header here uses #pragma once, which MSVC,
+# gcc and clang all support; include guards would only add a macro per header
+# that has to be kept unique.
 
 # Any enabled check failing is an error, so CI goes red rather than printing
 # advice nobody reads.
