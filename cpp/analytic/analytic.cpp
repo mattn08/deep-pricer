@@ -100,6 +100,9 @@ double up_and_in_call(double S, double K, double H, double rebate, double T, dou
 	//   K < H:  c_ui = B - C + D + E        eta = -1, phi = 1
 	// Haug writes X for the strike and K for the rebate; here K is the strike.
 
+	if (S >= H) {
+		return black_scholes_call(S, K, T, r, b, sigma);
+	}
 
 	const auto eta = -1;
 	const auto phi = 1;
