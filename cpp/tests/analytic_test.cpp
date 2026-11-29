@@ -10,9 +10,12 @@
 //    in-out parity, the barrier limit, arbitrage bounds. These catch the sign
 //    and assembly errors that transcribed values often miss.
 //
-// Every invariant test is prefixed DISABLED_ because the functions it calls
-// throw today. Drop the prefix as you implement each one; that is the intended
-// order of work, and the list below doubles as the checklist for Step 2.
+// A test still prefixed DISABLED_ is waiting on what its comment names.
+//
+// The barrier invariants take their parameters from the Black-Scholes reference
+// grid and add the barrier and rebate levels below; the rows' own tolerances are
+// used, as in PutCallParity. Rebates follow the convention in analytic.cpp: a
+// knock-out pays at the hit, a knock-in at expiry if the barrier is never touched.
 
 #include "../analytic/analytic.h"
 #include "golden.h"
@@ -20,6 +23,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -30,6 +36,23 @@ using deep_pricer::testing::IsClose;
 
 std::string data_path(const std::string& name) {
   return std::string(DEEP_PRICER_TEST_DATA_DIR) + "/" + name;
+}
+
+// Up-barrier levels as multiples of spot: near, moderate and far. With the grid's
+// strike fixed at 100 and spot from 60 to 150, they put the barrier both above and
+// below the strike, so both branches of each barrier formula are exercised.
+constexpr std::array<double, 3> kBarrierOverSpot = {1.1, 1.5, 3.0};
+
+// Barrier at or below spot, for the knocked-out and knocked-in on arrival cases.
+constexpr std::array<double, 3> kBarrierAtOrBelowSpot = {1.0, 1.0 / 1.1, 1.0 / 1.5};
+
+// Zero, and a rebate large enough that a missing or misplaced rebate term shows.
+constexpr std::array<double, 2> kRebates = {0.0, 3.0};
+
+// lower <= x <= upper, allowing the row's tolerance on each bound for rounding.
+void ExpectWithin(double lower, double x, double upper, const GoldenRow& row) {
+  EXPECT_LE(lower - (row.abs_tolerance + row.rel_tolerance * std::abs(lower)), x);
+  EXPECT_LE(x, upper + (row.abs_tolerance + row.rel_tolerance * std::abs(upper)));
 }
 
 // Calls check(row) for every row of a table, with the row's label attached to any
@@ -102,48 +125,119 @@ TEST(AnalyticInvariant, PutCallParity) {
 }
 
 // Vol to zero leaves a deterministic discounted payoff. One of the degenerate
-// cases CLAUDE.md asks to be treated as first-class.
+// cases CLAUDE.md asks to be treated as first-class. Waiting on a sigma = 0 branch
+// in black_scholes_call, which today divides by zero there.
 TEST(AnalyticInvariant, DISABLED_ZeroVolatilityIsDeterministic) {
   FAIL() << "implement the sigma -> 0 branch and assert the discounted forward payoff";
 }
 
 // Barrier far above spot cannot knock out, so the price must collapse onto the
-// vanilla. This is the strongest single check on the barrier term assembly.
-TEST(AnalyticInvariant, DISABLED_DistantBarrierRecoversVanilla) {
-  FAIL() << "assert up_and_out_call with H -> large equals black_scholes_call";
+// vanilla. Far means far in the distribution of ln S_T, not a fixed multiple of
+// spot: 15 standard deviations plus the drift, where the hit probability is far
+// below double precision. This checks A and the vanilla limit only: C and D vanish
+// as H grows, so an error in them passes here and is caught by the bounds and
+// in-out parity instead.
+TEST(AnalyticInvariant, DistantBarrierRecoversVanilla) {
+  for_each_row("black_scholes_call.csv", [](const GoldenRow& row) {
+    const double H =
+        row.S * std::exp(std::abs(row.b) * row.T + 15.0 * row.sigma * std::sqrt(row.T));
+    const double out =
+        deep_pricer::up_and_out_call(row.S, row.K, H, 0.0, row.T, row.r, row.b, row.sigma);
+    const double vanilla =
+        deep_pricer::black_scholes_call(row.S, row.K, row.T, row.r, row.b, row.sigma);
+    EXPECT_TRUE(IsClose(out, vanilla, row.rel_tolerance, row.abs_tolerance, row.source));
+  });
 }
 
 // The up-and-in mirror of the case above. Spot already at or above the barrier
 // means the option knocked in on arrival, so it is the vanilla call exactly. The
 // rebate is paid only if the barrier is never touched, so here it is never paid:
 // check with a non-zero rebate, which catches a formula that adds the rebate term.
-TEST(AnalyticInvariant, DISABLED_UpAndInSpotAtBarrierIsVanilla) {
-  FAIL() << "assert up_and_in_call with S >= H equals black_scholes_call, for any rebate";
+TEST(AnalyticInvariant, UpAndInSpotAtBarrierIsVanilla) {
+  for_each_row("black_scholes_call.csv", [](const GoldenRow& row) {
+    const double vanilla =
+        deep_pricer::black_scholes_call(row.S, row.K, row.T, row.r, row.b, row.sigma);
+    for (const double h : kBarrierAtOrBelowSpot) {
+      for (const double rebate : kRebates) {
+        SCOPED_TRACE("H/S = " + std::to_string(h) + ", rebate = " + std::to_string(rebate));
+        const double in = deep_pricer::up_and_in_call(row.S, row.K, h * row.S, rebate, row.T,
+                                                      row.r, row.b, row.sigma);
+        EXPECT_TRUE(IsClose(in, vanilla, row.rel_tolerance, row.abs_tolerance, row.source));
+      }
+    }
+  });
 }
 
 // in + out == vanilla, with zero rebate. The best available check on the eta/phi
-// sign conventions, and the reason up_and_in_call is worth writing now.
-TEST(AnalyticInvariant, DISABLED_InOutParity) {
-  FAIL() << "assert up_and_in_call + up_and_out_call equals black_scholes_call";
+// sign conventions. Zero rebate only: with the knock-out rebate paid at the hit
+// and the knock-in rebate at expiry, in + out == vanilla + E + F, and E + F has no
+// closed form simpler than the terms themselves.
+TEST(AnalyticInvariant, InOutParity) {
+  for_each_row("black_scholes_call.csv", [](const GoldenRow& row) {
+    const double vanilla =
+        deep_pricer::black_scholes_call(row.S, row.K, row.T, row.r, row.b, row.sigma);
+    for (const double h : kBarrierOverSpot) {
+      SCOPED_TRACE("H/S = " + std::to_string(h));
+      const double H = h * row.S;
+      const double in =
+          deep_pricer::up_and_in_call(row.S, row.K, H, 0.0, row.T, row.r, row.b, row.sigma);
+      const double out =
+          deep_pricer::up_and_out_call(row.S, row.K, H, 0.0, row.T, row.r, row.b, row.sigma);
+      EXPECT_TRUE(IsClose(in + out, vanilla, row.rel_tolerance, row.abs_tolerance, row.source));
+    }
+  });
 }
 
 // Spot already at or above the barrier means the option is dead on arrival and
-// worth exactly the rebate.
-TEST(AnalyticInvariant, DISABLED_SpotAtBarrierIsRebate) {
-  FAIL() << "assert up_and_out_call with S >= H equals the rebate";
+// worth exactly the rebate: it is paid at the hit, which is now, so undiscounted.
+TEST(AnalyticInvariant, SpotAtBarrierIsRebate) {
+  for_each_row("black_scholes_call.csv", [](const GoldenRow& row) {
+    for (const double h : kBarrierAtOrBelowSpot) {
+      for (const double rebate : kRebates) {
+        SCOPED_TRACE("H/S = " + std::to_string(h) + ", rebate = " + std::to_string(rebate));
+        const double out = deep_pricer::up_and_out_call(row.S, row.K, h * row.S, rebate, row.T,
+                                                        row.r, row.b, row.sigma);
+        EXPECT_TRUE(IsClose(out, rebate, row.rel_tolerance, row.abs_tolerance, row.source));
+      }
+    }
+  });
 }
 
 // An up-and-out call whose barrier sits at or below the strike can only pay out
-// where it has already knocked out, so it is worthless. A small positive number
-// here is the classic Reiner-Rubinstein assembly bug.
-TEST(AnalyticInvariant, DISABLED_BarrierBelowStrikeIsWorthless) {
-  FAIL() << "assert up_and_out_call with H <= K is zero (plus any rebate)";
+// where it has already knocked out, so with zero rebate it is worthless. A small
+// positive number here is the classic Reiner-Rubinstein assembly bug. With a
+// rebate it is worth only the rebate leg, which lies between 0 and the rebate.
+TEST(AnalyticInvariant, BarrierBelowStrikeIsWorthless) {
+  for_each_row("black_scholes_call.csv", [](const GoldenRow& row) {
+    for (const double h_over_k : {1.0, 1.0 / 1.1}) {
+      SCOPED_TRACE("H/K = " + std::to_string(h_over_k));
+      const double H = h_over_k * row.K;
+      const double worthless =
+          deep_pricer::up_and_out_call(row.S, row.K, H, 0.0, row.T, row.r, row.b, row.sigma);
+      EXPECT_TRUE(IsClose(worthless, 0.0, row.rel_tolerance, row.abs_tolerance, row.source));
+      const double rebate_only = deep_pricer::up_and_out_call(row.S, row.K, H, kRebates.back(),
+                                                              row.T, row.r, row.b, row.sigma);
+      ExpectWithin(0.0, rebate_only, kRebates.back(), row);
+    }
+  });
 }
 
-// max(0, S*e^{(b-r)T} - K*e^{-rT}) <= C <= S*e^{(b-r)T}, and the knock-out can
-// never be worth more than the vanilla.
-TEST(AnalyticInvariant, DISABLED_ArbitrageBounds) {
-  FAIL() << "assert the no-arbitrage bounds and up_and_out_call <= black_scholes_call";
+// max(0, S*e^{(b-r)T} - K*e^{-rT}) <= C <= S*e^{(b-r)T}, and with zero rebate the
+// knock-out is worth between nothing and the vanilla.
+TEST(AnalyticInvariant, ArbitrageBounds) {
+  for_each_row("black_scholes_call.csv", [](const GoldenRow& row) {
+    const double forward_value = row.S * std::exp((row.b - row.r) * row.T);
+    const double strike_value = row.K * std::exp(-row.r * row.T);
+    const double vanilla =
+        deep_pricer::black_scholes_call(row.S, row.K, row.T, row.r, row.b, row.sigma);
+    ExpectWithin(std::max(0.0, forward_value - strike_value), vanilla, forward_value, row);
+    for (const double h : kBarrierOverSpot) {
+      SCOPED_TRACE("H/S = " + std::to_string(h));
+      const double out = deep_pricer::up_and_out_call(row.S, row.K, h * row.S, 0.0, row.T, row.r,
+                                                      row.b, row.sigma);
+      ExpectWithin(0.0, out, vanilla, row);
+    }
+  });
 }
 
 }  // namespace

@@ -1,22 +1,11 @@
-// analytic.cpp : deliberately unimplemented.
-//
-// Every definition here throws. The mathematics is yours to write; this file
-// exists only so the library links and the harness around it can be proven to
-// work. Parameter names are omitted so the unused-parameter warning does not
-// fire while the bodies are stubs — restore them as you implement each one.
+// analytic.cpp : closed-form prices, the oracle every later step is measured against.
 
 #include "analytic.h"
 
 #include <cmath>
-#include <stdexcept>
-#include <string>
 
 namespace deep_pricer {
 namespace {
-
-[[noreturn]] void not_implemented(const char* what) {
-  throw std::logic_error(std::string("not implemented: ") + what);
-}
 
 inline constexpr double kInvSqrt2 = 0.707106781186547524400844362104849039;
 
@@ -50,12 +39,88 @@ double black_scholes_put(double S, double K, double T, double r, double b, doubl
 		norm_cdf(-d_j(2, S, K, b, sigma, T));
 }
 
-double up_and_out_call(double, double, double, double, double, double, double, double) {
-  not_implemented("up_and_out_call");
+namespace {
+
+// The Reiner-Rubinstein building blocks A-F (Haug, standard barrier options),
+// shared by every barrier type. eta is the barrier direction (+1 down, -1 up) and
+// phi the option type (+1 call, -1 put); each barrier function picks its eta, phi
+// and combination of terms. Valid only while spot has not reached the barrier
+// (S < H for an up barrier), so callers handle that case first.
+//   E: the rebate paid at T if the barrier is never touched (knock-ins).
+//   F: the rebate paid at the hit (knock-outs).
+struct BarrierTerms {
+	double A, B, C, D, E, F;
+};
+
+BarrierTerms barrier_terms(double S, double K, double H, double rebate, double T,
+	double r, double b, double sigma, int eta, int phi) {
+
+	const auto sigma2 = sigma * sigma;
+	const auto mu = (b - sigma2 / 2) / sigma2;
+	const auto lambda = std::sqrt(mu * mu + 2 * r / sigma2);
+
+	const auto x1 = std::log(S / K) / (sigma * std::sqrt(T)) + (1 + mu) * sigma * std::sqrt(T);
+	const auto x2 = std::log(S / H) / (sigma * std::sqrt(T)) + (1 + mu) * sigma * std::sqrt(T);
+	const auto y1 = std::log(H * H / (S * K)) / (sigma * std::sqrt(T)) + (1 + mu) * sigma * std::sqrt(T);
+	const auto y2 = std::log(H / S) / (sigma * std::sqrt(T)) + (1 + mu) * sigma * std::sqrt(T);
+	const auto z = std::log(H / S) / (sigma * std::sqrt(T)) + lambda * sigma * std::sqrt(T);
+
+	const auto A = phi * S * std::exp((b - r) * T) * norm_cdf(phi * x1) - phi * K * std::exp(-r * T) * norm_cdf(phi * x1 - phi * sigma * std::sqrt(T));
+	const auto B = phi * S * std::exp((b - r) * T) * norm_cdf(phi * x2) - phi * K * std::exp(-r * T) * norm_cdf(phi * x2 - phi * sigma * std::sqrt(T));
+	const auto C = phi * S * std::exp((b - r) * T) * std::pow(H / S, 2 * (mu + 1)) * norm_cdf(eta * y1) - phi * K * std::exp(-r * T) * std::pow(H / S, 2 * mu) * norm_cdf(eta * y1 - eta * sigma * std::sqrt(T));
+	const auto D = phi * S * std::exp((b - r) * T) * std::pow(H / S, 2 * (mu + 1)) * norm_cdf(eta * y2) - phi * K * std::exp(-r * T) * std::pow(H / S, 2 * mu) * norm_cdf(eta * y2 - eta * sigma * std::sqrt(T));
+	const auto E = rebate * std::exp(-r * T) * (norm_cdf(eta * x2 - eta * sigma * std::sqrt(T)) - std::pow(H / S, 2 * mu) * norm_cdf(eta * y2 - eta * sigma * std::sqrt(T)));
+	const auto F = rebate * (std::pow(H / S, mu + lambda) * norm_cdf(eta * z) + std::pow(H / S, mu - lambda) * norm_cdf(eta * z - 2 * eta * lambda * sigma * std::sqrt(T)));
+
+	return {A, B, C, D, E, F};
 }
 
-double up_and_in_call(double, double, double, double, double, double, double, double) {
-  not_implemented("up_and_in_call");
+}  // namespace
+
+double up_and_out_call(double S, double K, double H, double rebate, double T, double r,
+	double b, double sigma) {
+
+	// Up-and-out call, S < H (Haug, standard barrier options).
+	//   Payoff: max(S - K, 0) if S stays below H until T, else the rebate, paid at the hit.
+	//   K > H:  c_uo = F                    eta = -1, phi = 1
+	//   K < H:  c_uo = A - B + C - D + F    eta = -1, phi = 1
+	// Haug writes X for the strike and K for the rebate; here K is the strike.
+
+	if (S >= H) {
+		return rebate;
+	}
+
+	const auto t = barrier_terms(S, K, H, rebate, T, r, b, sigma, /*eta=*/-1, /*phi=*/1);
+
+	if (K > H) {
+		return t.F;
+	}
+	else {
+		return t.A - t.B + t.C - t.D + t.F;
+	}
+}
+
+double up_and_in_call(double S, double K, double H, double rebate, double T, double r,
+	double b, double sigma) {
+
+	// Up-and-in call, S < H (Haug, standard barrier options).
+	//   Payoff: max(S - K, 0) if S reaches H before T, else the rebate, paid at T.
+	//   K > H:  c_ui = A + E                eta = -1, phi = 1
+	//   K < H:  c_ui = B - C + D + E        eta = -1, phi = 1
+	// Haug writes X for the strike and K for the rebate; here K is the strike.
+
+	if (S >= H) {
+		return black_scholes_call(S, K, T, r, b, sigma);
+	}
+
+	const auto t = barrier_terms(S, K, H, rebate, T, r, b, sigma, /*eta=*/-1, /*phi=*/1);
+
+	if (K > H) {
+		return t.A + t.E;
+	}
+	else {
+		return t.B - t.C + t.D + t.E;
+	}
 }
 
 
