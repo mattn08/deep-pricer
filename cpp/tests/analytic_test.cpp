@@ -131,11 +131,38 @@ TEST(AnalyticInvariant, PutCallParity) {
   });
 }
 
-// Vol to zero leaves a deterministic discounted payoff. One of the degenerate
-// cases CLAUDE.md asks to be treated as first-class. Waiting on a sigma = 0 branch
-// in black_scholes_call, which today divides by zero there.
+// Vol to zero leaves one deterministic path, S*e^{bt}, so each option is worth its
+// payoff on the forward, discounted: C = max(0, S*e^{(b-r)T} - K*e^{-rT}) and
+// P = max(0, K*e^{-rT} - S*e^{(b-r)T}). One of the degenerate cases CLAUDE.md asks
+// to be treated as first-class.
+//
+// Waiting on a sigma = 0 branch. Today d_j divides by zero, and the infinities it
+// returns happen to give the right price, except exactly at the forward (the
+// grid's S = K, b = 0 rows), where it is 0/0 and the price is NaN.
 TEST(AnalyticInvariant, DISABLED_ZeroVolatilityIsDeterministic) {
-  FAIL() << "implement the sigma -> 0 branch and assert the discounted forward payoff";
+  for_each_row("black_scholes_call.csv", [](const GoldenRow& row) {
+    const double forward_value = row.S * std::exp((row.b - row.r) * row.T);
+    const double strike_value = row.K * std::exp(-row.r * row.T);
+    const double call = deep_pricer::black_scholes_call(row.S, row.K, row.T, row.r, row.b, 0.0);
+    const double put = deep_pricer::black_scholes_put(row.S, row.K, row.T, row.r, row.b, 0.0);
+    EXPECT_TRUE(IsClose(call, std::max(0.0, forward_value - strike_value), row.rel_tolerance,
+                        row.abs_tolerance, row.source));
+    EXPECT_TRUE(IsClose(put, std::max(0.0, strike_value - forward_value), row.rel_tolerance,
+                        row.abs_tolerance, row.source));
+  });
+}
+
+// At expiry an option is worth its intrinsic value, whatever the vol, carry or
+// rate. Waiting on the same branch: today S = K is 0/0 in d_j and returns NaN.
+TEST(AnalyticInvariant, DISABLED_ZeroExpiryIsIntrinsic) {
+  for_each_row("black_scholes_call.csv", [](const GoldenRow& row) {
+    const double call = deep_pricer::black_scholes_call(row.S, row.K, 0.0, row.r, row.b, row.sigma);
+    const double put = deep_pricer::black_scholes_put(row.S, row.K, 0.0, row.r, row.b, row.sigma);
+    EXPECT_TRUE(IsClose(call, std::max(0.0, row.S - row.K), row.rel_tolerance, row.abs_tolerance,
+                        row.source));
+    EXPECT_TRUE(IsClose(put, std::max(0.0, row.K - row.S), row.rel_tolerance, row.abs_tolerance,
+                        row.source));
+  });
 }
 
 // Barrier far above spot cannot knock out, so the price must collapse onto the
