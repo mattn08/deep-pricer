@@ -29,6 +29,8 @@ add_executable(deep-pricer-tests
   "golden.cpp"
   "golden.h"
   "tolerance.h"
+  "mc_stats_test.cpp"
+  "mc_stats.h"
 )
 target_link_libraries(deep-pricer-tests PRIVATE
   GTest::gtest_main
