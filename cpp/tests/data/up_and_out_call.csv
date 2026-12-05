@@ -1,0 +1,18 @@
+# Up-and-out call, rebate paid at the hit. Transcribed from Haug, The Complete Guide to
+# Option Pricing Formulas, 2nd ed. (2007), Table 4-13, rows c_uo with H = 105.
+# Common parameters: S = 100, rebate (Haug's K) = 3, T = 0.5, r = 0.08, b = 0.04.
+# Haug writes X for the strike; the K column here is the strike.
+#
+# Tolerance: the table is printed to 4 decimals and its values were computed with the
+# Abramowitz & Stegun 26.2.17 polynomial for N(x), not an exact normal CDF. That
+# polynomial reproduces all twelve c_uo and c_ui values at 4 decimals; exact erfc
+# misses one (X = 90, sigma = 0.30: 2.634042 against the printed 2.6341). So each row
+# allows half a unit in the last digit (5e-5) plus the polynomial's effect on the price
+# (2.4e-5 on that row), rounded up to 1e-4. QuantLib's testHaugValues uses 1e-4 too.
+source,label,S,K,H,rebate,T,r,b,sigma,expected,rel_tolerance,abs_tolerance
+"Haug, 2007, Table 4-13","c_uo X=90 H=105 sigma=0.25",100,90,105,3,0.5,0.08,0.04,0.25,2.6789,0,1e-4
+"Haug, 2007, Table 4-13","c_uo X=90 H=105 sigma=0.30",100,90,105,3,0.5,0.08,0.04,0.30,2.6341,0,1e-4
+"Haug, 2007, Table 4-13","c_uo X=100 H=105 sigma=0.25",100,100,105,3,0.5,0.08,0.04,0.25,2.3580,0,1e-4
+"Haug, 2007, Table 4-13","c_uo X=100 H=105 sigma=0.30",100,100,105,3,0.5,0.08,0.04,0.30,2.4389,0,1e-4
+"Haug, 2007, Table 4-13","c_uo X=110 H=105 sigma=0.25",100,110,105,3,0.5,0.08,0.04,0.25,2.3453,0,1e-4
+"Haug, 2007, Table 4-13","c_uo X=110 H=105 sigma=0.30",100,110,105,3,0.5,0.08,0.04,0.30,2.4315,0,1e-4

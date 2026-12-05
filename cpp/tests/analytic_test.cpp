@@ -90,13 +90,20 @@ TEST(AnalyticGolden, BlackScholesCall) {
   });
 }
 
-// Disabled rather than left to skip: Visual Studio's Google Test adapter reports
-// every GTEST_SKIP as a crash, so the skip showed red in Test Explorer. Drop the
-// prefix when up_and_out_call.csv is committed.
-TEST(AnalyticGolden, DISABLED_UpAndOutCall) {
+// The barrier tables are Haug's published values with a non-zero rebate, so they
+// pin down the rebate legs, which the invariants below only bound or skip: F for
+// the knock-out, E for the knock-in.
+TEST(AnalyticGolden, UpAndOutCall) {
   check_table("up_and_out_call.csv", [](const GoldenRow& row) {
     return deep_pricer::up_and_out_call(row.S, row.K, row.H, row.rebate, row.T, row.r, row.b,
                                         row.sigma);
+  });
+}
+
+TEST(AnalyticGolden, UpAndInCall) {
+  check_table("up_and_in_call.csv", [](const GoldenRow& row) {
+    return deep_pricer::up_and_in_call(row.S, row.K, row.H, row.rebate, row.T, row.r, row.b,
+                                       row.sigma);
   });
 }
 
