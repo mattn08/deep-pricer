@@ -1,6 +1,7 @@
 # CMakeList.txt : C++ sources for deep-pricer.
 #
 add_subdirectory(analytic)
+add_subdirectory(mc)
 
 # Add source to this project's executable.
 add_executable (deep-pricer "deep-pricer.cpp" "deep-pricer.h")

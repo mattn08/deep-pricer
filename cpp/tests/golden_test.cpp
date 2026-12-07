@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include <limits>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,8 @@ namespace {
 using deep_pricer::testing::GoldenRow;
 using deep_pricer::testing::IsClose;
 using deep_pricer::testing::load_golden;
+using deep_pricer::testing::load_table;
+using deep_pricer::testing::TableRow;
 
 std::string data_path(const std::string& name) {
   return std::string(DEEP_PRICER_TEST_DATA_DIR) + "/" + name;
@@ -64,6 +67,60 @@ TEST(GoldenLoader, MissingFileYieldsNoRows) {
 
 TEST(GoldenLoader, MalformedFileThrows) {
   EXPECT_THROW(static_cast<void>(load_golden(data_path("loader_malformed.csv"))),
+               std::runtime_error);
+}
+
+TEST(GoldenLoader, RowWithoutSourceThrows) {
+  EXPECT_THROW(static_cast<void>(load_golden(data_path("loader_no_source.csv"))),
+               std::runtime_error);
+}
+
+// --- the table reader ------------------------------------------------------
+
+TEST(TableLoader, ReadsColumnsByName) {
+  const std::vector<TableRow> rows = load_table(data_path("loader_fixture.csv"));
+  ASSERT_EQ(rows.size(), 2U);
+  EXPECT_EQ(rows[0].text("source"), "Haug, 2007, Table 4-13");
+  EXPECT_EQ(rows[0].text("label"), "plain");
+  EXPECT_EQ(rows[1].text("source"), "a \"quoted\" source");
+  EXPECT_DOUBLE_EQ(rows[1].number("K"), 20.0);
+  EXPECT_TRUE(rows[0].has("rebate"));
+  EXPECT_FALSE(rows[0].has("no_such_column"));
+}
+
+// Error messages cite line numbers, so they must be the file's own, comments and
+// blank lines included, not the row's index.
+TEST(TableLoader, LineNumbersAreTheFiles) {
+  const std::vector<TableRow> rows = load_table(data_path("loader_fixture.csv"));
+  ASSERT_EQ(rows.size(), 2U);
+  EXPECT_EQ(rows[0].line_number(), 8U);
+  EXPECT_EQ(rows[1].line_number(), 10U);
+}
+
+TEST(TableLoader, MissingColumnThrows) {
+  const std::vector<TableRow> rows = load_table(data_path("loader_fixture.csv"));
+  ASSERT_FALSE(rows.empty());
+  EXPECT_THROW(static_cast<void>(rows[0].text("no_such_column")), std::runtime_error);
+  EXPECT_THROW(static_cast<void>(rows[0].number("no_such_column")), std::runtime_error);
+}
+
+TEST(TableLoader, NonNumericCellThrows) {
+  const std::vector<TableRow> rows = load_table(data_path("loader_fixture.csv"));
+  ASSERT_FALSE(rows.empty());
+  EXPECT_THROW(static_cast<void>(rows[0].number("label")), std::runtime_error);
+}
+
+TEST(TableLoader, MissingFileYieldsNoRows) {
+  EXPECT_TRUE(load_table(data_path("no_such_table.csv")).empty());
+}
+
+TEST(TableLoader, MalformedFileThrows) {
+  EXPECT_THROW(static_cast<void>(load_table(data_path("loader_malformed.csv"))),
+               std::runtime_error);
+}
+
+TEST(TableLoader, RowWithoutSourceThrows) {
+  EXPECT_THROW(static_cast<void>(load_table(data_path("loader_no_source.csv"))),
                std::runtime_error);
 }
 
