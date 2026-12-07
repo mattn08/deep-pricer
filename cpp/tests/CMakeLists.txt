@@ -31,10 +31,12 @@ add_executable(deep-pricer-tests
   "tolerance.h"
   "mc_stats_test.cpp"
   "mc_stats.h"
+  "mc_test.cpp"
 )
 target_link_libraries(deep-pricer-tests PRIVATE
   GTest::gtest_main
   deep_pricer_analytic
+  deep_pricer_mc
   deep_pricer_warnings
 )
 
