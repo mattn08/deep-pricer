@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
-#include <map>
 #include <stdexcept>
 #include <utility>
 
@@ -71,7 +70,35 @@ double to_double(const std::string& text, const std::string& column, std::size_t
 
 }  // namespace
 
-std::vector<GoldenRow> load_golden(const std::string& path) {
+TableRow::TableRow(std::vector<std::pair<std::string, std::string>> cells,
+                   std::size_t line_number)
+    : cells_(std::move(cells)), line_number_(line_number) {}
+
+const std::string* TableRow::find(const std::string& column) const {
+  for (const auto& [name, cell] : cells_) {
+    if (name == column) {
+      return &cell;
+    }
+  }
+  return nullptr;
+}
+
+bool TableRow::has(const std::string& column) const { return find(column) != nullptr; }
+
+const std::string& TableRow::text(const std::string& column) const {
+  const std::string* cell = find(column);
+  if (cell == nullptr) {
+    throw std::runtime_error("golden file line " + std::to_string(line_number_) +
+                             ": missing required column '" + column + "'");
+  }
+  return *cell;
+}
+
+double TableRow::number(const std::string& column) const {
+  return to_double(text(column), column, line_number_);
+}
+
+std::vector<TableRow> load_table(const std::string& path) {
   if (!std::filesystem::exists(path)) {
     return {};
   }
@@ -82,7 +109,7 @@ std::vector<GoldenRow> load_golden(const std::string& path) {
   }
 
   std::vector<std::string> header;
-  std::vector<GoldenRow> rows;
+  std::vector<TableRow> rows;
   std::string line;
   std::size_t line_number = 0;
 
@@ -107,47 +134,43 @@ std::vector<GoldenRow> load_golden(const std::string& path) {
                                std::to_string(fields.size()));
     }
 
-    std::map<std::string, std::string> cells;
+    std::vector<std::pair<std::string, std::string>> cells;
+    cells.reserve(header.size());
     for (std::size_t i = 0; i < header.size(); ++i) {
-      cells[header[i]] = fields[i];
+      cells.emplace_back(header[i], std::move(fields[i]));
     }
 
-    const auto number = [&](const std::string& column) {
-      const auto it = cells.find(column);
-      if (it == cells.end()) {
-        throw std::runtime_error("golden file: missing required column '" + column + "'");
-      }
-      return to_double(it->second, column, line_number);
-    };
-    const auto text = [&](const std::string& column) -> std::string {
-      const auto it = cells.find(column);
-      return it == cells.end() ? std::string{} : it->second;
-    };
-
-    GoldenRow row;
-    row.source = text("source");
-    row.label = text("label");
-    row.S = number("S");
-    row.K = number("K");
-    row.T = number("T");
-    row.r = number("r");
-    row.b = number("b");
-    row.sigma = number("sigma");
-    row.expected = number("expected");
-    row.rel_tolerance = number("rel_tolerance");
-    row.abs_tolerance = number("abs_tolerance");
-    // Barrier columns are optional so one loader serves vanilla and barrier tables.
-    row.H = cells.contains("H") ? number("H") : 0.0;
-    row.rebate = cells.contains("rebate") ? number("rebate") : 0.0;
-
-    if (row.source.empty()) {
+    TableRow row(std::move(cells), line_number);
+    if (!row.has("source") || row.text("source").empty()) {
       throw std::runtime_error("golden file line " + std::to_string(line_number) +
                                ": every row must name its source");
     }
-
     rows.push_back(std::move(row));
   }
 
+  return rows;
+}
+
+std::vector<GoldenRow> load_golden(const std::string& path) {
+  std::vector<GoldenRow> rows;
+  for (const TableRow& cells : load_table(path)) {
+    GoldenRow row;
+    row.source = cells.text("source");
+    row.label = cells.has("label") ? cells.text("label") : std::string{};
+    row.S = cells.number("S");
+    row.K = cells.number("K");
+    row.T = cells.number("T");
+    row.r = cells.number("r");
+    row.b = cells.number("b");
+    row.sigma = cells.number("sigma");
+    row.expected = cells.number("expected");
+    row.rel_tolerance = cells.number("rel_tolerance");
+    row.abs_tolerance = cells.number("abs_tolerance");
+    // Barrier columns are optional so one loader serves vanilla and barrier tables.
+    row.H = cells.has("H") ? cells.number("H") : 0.0;
+    row.rebate = cells.has("rebate") ? cells.number("rebate") : 0.0;
+    rows.push_back(std::move(row));
+  }
   return rows;
 }
 
