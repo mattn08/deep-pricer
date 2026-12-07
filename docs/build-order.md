@@ -20,7 +20,7 @@ have theirs yet.
 - The test harness, the golden-file loader and the tolerance comparison have tests of
   their own.
 
-### 2. Closed-form Black–Scholes and barrier pricers — one item open
+### 2. Closed-form Black–Scholes and barrier pricers — done
 
 - `black_scholes_call` matches a 50-digit mpmath table
   (`cpp/tests/data/black_scholes_call.csv`) to a relative 1e-12, with an absolute floor of 1e-14.
@@ -29,9 +29,10 @@ have theirs yet.
 - Invariants hold across the reference grid: put-call parity, in-out parity, a distant
   barrier recovering the vanilla, spot at the barrier, a barrier at or below the
   strike, and the arbitrage bounds.
-- **Open:** the σ = 0 and T = 0 limits of Black–Scholes. The tests
-  `ZeroVolatilityIsDeterministic` and `ZeroExpiryIsIntrinsic` are written and stay
-  disabled until `black_scholes_call` and `black_scholes_put` handle both limits.
+- At σ = 0 and at T = 0, `black_scholes_call` and `black_scholes_put` return the
+  discounted payoff on the forward, which at T = 0 is the intrinsic value
+  (`ZeroVolatilityIsDeterministic`, `ZeroExpiryIsIntrinsic`). The barrier functions
+  do not handle either limit; `analytic.h` documents where they stop working.
 
 ### 3. Monte Carlo engine, validated against closed form
 

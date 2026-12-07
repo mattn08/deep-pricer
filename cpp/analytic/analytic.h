@@ -14,12 +14,13 @@
 //   already at or beyond the barrier means the event has happened: a knock-out is
 //   worth the rebate, undiscounted, and a knock-in is the vanilla.
 //
-//   Domain. sigma > 0 and T > 0. Neither limit is handled yet: at sigma = 0 or
-//   T = 0 Black-Scholes returns NaN exactly at the money, and so does the
-//   up-and-out at T = 0. The barrier functions return NaN at sigma = 0 and, when
-//   b > 0, already below roughly sigma* = sqrt(2 b ln(H/S) / 709): there
-//   (H/S)^(2 mu), with mu ~ b / sigma^2, overflows a double while the N(.) it
-//   multiplies underflows to 0. sigma* stays under 0.03 for b <= 0.1 and H <= 10 S.
+//   Domain. Black-Scholes takes sigma >= 0 and T >= 0: at sigma = 0 or T = 0 it
+//   returns the discounted payoff on the forward, which at T = 0 is the intrinsic
+//   value. The barrier functions need sigma > 0 and T > 0. At T = 0 the up-and-out
+//   returns NaN at the money. At sigma = 0 both return NaN, and when b > 0 they do
+//   so already below roughly sigma* = sqrt(2 b ln(H/S) / 709): there (H/S)^(2 mu),
+//   with mu ~ b / sigma^2, overflows a double while the N(.) it multiplies
+//   underflows to 0. sigma* stays under 0.03 for b <= 0.1 and H <= 10 S.
 //
 // Barrier formulas: Reiner & Rubinstein (1991), as written in Haug, The Complete
 // Guide to Option Pricing Formulas, 2nd ed. (2007), section 4.17.1.
