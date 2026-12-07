@@ -3,6 +3,7 @@
 #include "analytic.h"
 
 #include <cmath>
+#include <algorithm>
 
 namespace deep_pricer {
 namespace {
@@ -23,19 +24,31 @@ double norm_cdf(const double& x) {
 double d_j(const int& j, const double& S, const double& K, const double& b,
 	const double& v, const double& T) {
 	return (log(S / K) + (b + (pow(-1.0, j - 1)) * 0.5 * v * v) * T) / (v * (pow(T, 0.5)));
-
 }
 
 
 // Generalised Black-Scholes. e^{(b-r)T} is 1 when b = r (no dividends), so this
 // reduces to the textbook formula; b = r - q gives Merton, b = 0 gives Black-76.
 double black_scholes_call(double S, double K, double T, double r, double b, double sigma) {
-	return S * exp((b - r) * T) * norm_cdf(d_j(1, S, K, b, sigma, T)) - K * exp(-r * T) *
+	const double forward_value = S * exp((b - r) * T);
+	const double strike_value = K * exp(-r * T);
+
+	if (T == 0.0 || sigma == 0.0) {
+		return std::max(0.0, forward_value - strike_value);
+	}
+
+	return forward_value * norm_cdf(d_j(1, S, K, b, sigma, T)) - strike_value *
 		norm_cdf(d_j(2, S, K, b, sigma, T));
 }
 
 double black_scholes_put(double S, double K, double T, double r, double b, double sigma) {
-	return -S * exp((b - r) * T) * norm_cdf(-d_j(1, S, K, b, sigma, T)) + K * exp(-r * T) *
+	const double forward_value = S * exp((b - r) * T);
+	const double strike_value = K * exp(-r * T);
+
+	if (T == 0.0 || sigma == 0.0) {
+		return std::max(0.0, strike_value - forward_value);
+	}
+	return -forward_value * norm_cdf(-d_j(1, S, K, b, sigma, T)) + strike_value *
 		norm_cdf(-d_j(2, S, K, b, sigma, T));
 }
 
