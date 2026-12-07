@@ -209,7 +209,7 @@ agent should absorb.
 **Black–Scholes, end to end** — closed-form ground truth at every numerical step.
 
 - [x] **1** — Repo skeleton and CI
-- [ ] **2** — Closed-form Black–Scholes and barrier pricers
+- [x] **2** — Closed-form Black–Scholes and barrier pricers
 - [ ] **3** — Monte Carlo engine, validated against closed form
 - [ ] **4** — Path generation, discrete barrier monitoring, Brownian-bridge correction
 - [ ] **5** — Multithreading, thread-count determinism, engine benchmarks
