@@ -1,15 +1,28 @@
-﻿// deep-pricer.cpp : Defines the entry point for the application.
-//
+﻿// deep-pricer.cpp : the entry point. Everything else is in cli/, where it is tested.
 
-#include "deep-pricer.h"
+#include "cli.h"
 
-using namespace std;
+#include <cstdio>
+#include <exception>
+#include <iostream>
+#include <string_view>
+#include <vector>
 
-// Writing to cout can throw, and this placeholder main has nothing meaningful to
-// do about it. Replace the suppression with real handling once main does real work.
-// NOLINTNEXTLINE(bugprone-exception-escape)
-int main()
-{
-	cout << "Hello CMake." << '\n';
-	return 0;
+int main(int argc, char* argv[]) {
+  // run() handles a bad command line itself. Anything that still escapes is a bug
+  // or a failed allocation; report it without the iostreams that may have failed,
+  // and exit 1 rather than let the runtime abort.
+  try {
+    // argc can be 0 when a program is started with an empty argv; then there is
+    // not even a program name to skip.
+    const std::vector<std::string_view> args(argc > 0 ? argv + 1 : argv, argv + argc);
+    return deep_pricer::cli::run(args, std::cout, std::cerr);
+  } catch (const std::exception& e) {
+    std::fputs("deep-pricer: ", stderr);
+    std::fputs(e.what(), stderr);
+    std::fputs("\n", stderr);
+  } catch (...) {
+    std::fputs("deep-pricer: unknown error\n", stderr);
+  }
+  return deep_pricer::cli::kExitFailure;
 }
