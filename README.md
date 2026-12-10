@@ -160,6 +160,10 @@ the expected answer — state it plainly and show the heatmap. -->
 # Build and test the C++ engine
 cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build && ctest --test-dir build
 
+# Price an up-and-out call by its closed form (deep-pricer --help lists the options)
+./build/cpp/deep-pricer price up-and-out-call --spot 100 --strike 90 --barrier 105 \
+    --rebate 3 --expiry 0.5 --rate 0.08 --carry 0.04 --vol 0.25
+
 # Generate a training dataset
 python -m python.dataset --config configs/barrier_heston.yaml
 
