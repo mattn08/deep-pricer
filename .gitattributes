@@ -1,0 +1,4 @@
+# Every text file is stored and checked out with LF on every OS, whatever
+# core.autocrlf a machine has. Windows and WSL share one working tree here,
+# and Linux tools break on CRLF.
+* text=auto eol=lf
