@@ -96,7 +96,7 @@ std::string as_hex(const PhiloxCounter& words) {
   return out.str();
 }
 
-TEST(Philox, DISABLED_KnownAnswerVectors) {
+TEST(Philox, KnownAnswerVectors) {
   const std::vector<TableRow> rows = load_required("philox4x32_10_kat.csv");
   EXPECT_EQ(rows.size(), 3U);
   for (const TableRow& row : rows) {
