@@ -7,7 +7,7 @@
 
 namespace deep_pricer::mc {
 
-	McResult price_up_barrier_call(BarrierType type, Monitoring monitoring, double S, double K,
+	McResult price_up_barrier_call(BarrierType type, Monitoring, double S, double K,
 		double H, double rebate, double T, double r, double b,
 		double sigma, std::size_t steps, std::size_t paths,
 		std::uint64_t seed, std::uint32_t stream) {
@@ -39,7 +39,7 @@ namespace deep_pricer::mc {
 			const std::uint64_t index = path;
 			double x = x0;
 			bool hit = already_hit;
-			double payoff;
+			double payoff = 0.0;
 
 			for (std::size_t step = 0; step < steps; ++step) {
 
@@ -62,7 +62,7 @@ namespace deep_pricer::mc {
 			if (type == BarrierType::UpAndOut && !hit) {
 				payoff = discounting * std::max(std::exp(x) - K, 0.0);
 			}
-			else { // UpAndIn
+			else if (type == BarrierType::UpAndIn) {
 				payoff = hit ? discounting * std::max(std::exp(x) - K, 0.0) : discounting * rebate;
 			}
 
