@@ -189,7 +189,7 @@ TEST(BarrierPaths, OneStepPricesTheSameDrawsAsTheEuropeanEngine) {
 // At H = +infinity the bridge weights every path by one and pays no rebate, so on the
 // same draws it must give the discrete price. With this, item 1's check of the
 // discrete prices covers the bridge's paths too.
-TEST(BarrierPaths, DISABLED_UnreachableBarrierGivesTheSamePriceUnderEitherMonitoring) {
+TEST(BarrierPaths, UnreachableBarrierGivesTheSamePriceUnderEitherMonitoring) {
   for (const std::size_t steps : {std::size_t{1}, std::size_t{4}, std::size_t{16}}) {
     const McResult discrete = price_up_barrier_call(
         BarrierType::UpAndOut, Monitoring::Discrete, kHaugS, kHaugK, kInfinity, kHaugRebate,
@@ -349,7 +349,7 @@ constexpr std::size_t kDegenerateSteps = 4;
 
 // The event has happened before the first step, as analytic.h states for the closed
 // form: the rebate, undiscounted, and no randomness left.
-TEST(BarrierDegenerate, DISABLED_KnockOutAtOrPastTheBarrierIsExactlyTheRebate) {
+TEST(BarrierDegenerate, KnockOutAtOrPastTheBarrierIsExactlyTheRebate) {
   for (const Monitoring monitoring : kMonitorings) {
     for (const double spot : kSpotsAtOrPastBarrier) {
       for (const std::size_t steps : {std::size_t{1}, kDegenerateSteps}) {
@@ -365,7 +365,7 @@ TEST(BarrierDegenerate, DISABLED_KnockOutAtOrPastTheBarrierIsExactlyTheRebate) {
   }
 }
 
-TEST(BarrierDegenerate, DISABLED_KnockInAtOrPastTheBarrierIsTheVanilla) {
+TEST(BarrierDegenerate, KnockInAtOrPastTheBarrierIsTheVanilla) {
   std::uint32_t stream = 0;
   for (const Monitoring monitoring : kMonitorings) {
     for (const double spot : kSpotsAtOrPastBarrier) {
@@ -389,7 +389,7 @@ TEST(BarrierDegenerate, DISABLED_KnockInAtOrPastTheBarrierIsTheVanilla) {
 constexpr double kParityRelTolerance = 1e-12;
 constexpr std::size_t kParityPaths = 4096;
 
-TEST(BarrierDegenerate, DISABLED_InOutParityHoldsPathByPath) {
+TEST(BarrierDegenerate, InOutParityHoldsPathByPath) {
   for (const GoldenRow& row : load_required("up_and_out_call.csv")) {
     for (const Monitoring monitoring : kMonitorings) {
       for (const std::size_t steps : {std::size_t{1}, std::size_t{4}, std::size_t{16}}) {
@@ -429,7 +429,7 @@ std::string case_name(BarrierType type, Monitoring monitoring, std::size_t steps
 
 // Bit for bit, not merely equal: a reordered sum can change the last bit, and the gate
 // claims more than agreement to rounding.
-TEST(BarrierDeterminism, DISABLED_SameSeedAndStreamAreBitIdenticalAtEveryStepCount) {
+TEST(BarrierDeterminism, SameSeedAndStreamAreBitIdenticalAtEveryStepCount) {
   for (const BarrierType type : kBarrierTypes) {
     for (const Monitoring monitoring : kMonitorings) {
       for (const std::size_t steps : kBridgeGateSteps) {
@@ -449,7 +449,7 @@ TEST(BarrierDeterminism, DISABLED_SameSeedAndStreamAreBitIdenticalAtEveryStepCou
   }
 }
 
-TEST(BarrierDeterminism, DISABLED_DifferentSeedGivesDifferentPrice) {
+TEST(BarrierDeterminism, DifferentSeedGivesDifferentPrice) {
   for (const BarrierType type : kBarrierTypes) {
     for (const Monitoring monitoring : kMonitorings) {
       for (const std::size_t steps : kBridgeGateSteps) {
@@ -466,7 +466,7 @@ TEST(BarrierDeterminism, DISABLED_DifferentSeedGivesDifferentPrice) {
 
 // As in Step 3: the chi-square tests assume it, since estimates sharing their draws
 // would not have independent z-scores.
-TEST(BarrierDeterminism, DISABLED_DifferentStreamGivesDifferentPrice) {
+TEST(BarrierDeterminism, DifferentStreamGivesDifferentPrice) {
   for (const BarrierType type : kBarrierTypes) {
     for (const Monitoring monitoring : kMonitorings) {
       for (const std::size_t steps : kBridgeGateSteps) {

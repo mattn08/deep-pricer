@@ -52,7 +52,7 @@ namespace deep_pricer::mc {
 				if (!hit && x >= log_H) {
 					hit = true;
 					if (type == BarrierType::UpAndOut) {
-						payoff = rebate * std::exp(-r * dt * (step + 1));
+						payoff = rebate * std::exp(-r * dt * (static_cast<double>(step) + 1));
 						break;  // No need to continue the path, it's knocked out
 					}
 				}
