@@ -52,26 +52,27 @@ target_compile_definitions(deep-pricer-tests PRIVATE
 gtest_discover_tests(deep-pricer-tests)
 
 # End-to-end smoke: the built executable, not the library cli_test.cpp links.
-# Exit codes are checked in cli_test.cpp; here a regular expression decides, and
-# CTest ignores the exit code when one is set.
+# smoke.cmake runs it and checks the exit code and both streams itself, so each
+# test ends in a plain pass/fail exit status that ctest, CI and Visual Studio's
+# Test Explorer all read the same way.
+set(smoke_script "${CMAKE_CURRENT_SOURCE_DIR}/smoke.cmake")
 
 # Haug (2007), Table 4-13, the first c_uo row, 2.6789 to the table's four
-# decimals: the pattern accepts [2.6788, 2.6790). Any "deep-pricer:" message on
-# either stream fails it, so an error printed after a price cannot pass.
-add_test(NAME smoke_prices_haug_row COMMAND deep-pricer price up-and-out-call
+# decimals: the pattern accepts [2.6788, 2.6790) and nothing else on stdout.
+# stderr must be empty, so an error printed after a price cannot pass.
+add_test(NAME smoke_prices_haug_row COMMAND ${CMAKE_COMMAND}
+  -DEXE=$<TARGET_FILE:deep-pricer> -DEXIT_CODE=0
+  "-DSTDOUT_REGEX=^2\\.678[89][0-9]*$" "-DSTDERR_REGEX=^$"
+  -P ${smoke_script} -- price up-and-out-call
   --spot 100 --strike 90 --barrier 105 --rebate 3 --expiry 0.5
   --rate 0.08 --carry 0.04 --vol 0.25)
-set_tests_properties(smoke_prices_haug_row PROPERTIES
-  PASS_REGULAR_EXPRESSION "^2\\.678[89][0-9]*[\r\n]*$"
-  FAIL_REGULAR_EXPRESSION "deep-pricer:"
-)
 
-add_test(NAME smoke_help COMMAND deep-pricer --help)
-set_tests_properties(smoke_help PROPERTIES
-  PASS_REGULAR_EXPRESSION "^Usage: deep-pricer price"
-)
+add_test(NAME smoke_help COMMAND ${CMAKE_COMMAND}
+  -DEXE=$<TARGET_FILE:deep-pricer> -DEXIT_CODE=0
+  "-DSTDOUT_REGEX=^Usage: deep-pricer price" "-DSTDERR_REGEX=^$"
+  -P ${smoke_script} -- --help)
 
-add_test(NAME smoke_rejects_bad_command_line COMMAND deep-pricer price swaption)
-set_tests_properties(smoke_rejects_bad_command_line PROPERTIES
-  PASS_REGULAR_EXPRESSION "^deep-pricer: unknown product 'swaption'"
-)
+add_test(NAME smoke_rejects_bad_command_line COMMAND ${CMAKE_COMMAND}
+  -DEXE=$<TARGET_FILE:deep-pricer> -DEXIT_CODE=2
+  "-DSTDOUT_REGEX=^$" "-DSTDERR_REGEX=^deep-pricer: unknown product 'swaption'"
+  -P ${smoke_script} -- price swaption)
