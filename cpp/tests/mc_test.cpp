@@ -20,6 +20,7 @@
 #include "../mc/inverse_normal.h"
 #include "../mc/philox.h"
 #include "../mc/uniform.h"
+#include "gate_grid.h"
 #include "golden.h"
 #include "mc_stats.h"
 #include "tolerance.h"
@@ -49,6 +50,7 @@ using deep_pricer::mc::PhiloxCounter;
 using deep_pricer::mc::PhiloxKey;
 using deep_pricer::testing::GoldenRow;
 using deep_pricer::testing::IsClose;
+using deep_pricer::testing::kGateRows;
 using deep_pricer::testing::TableRow;
 
 std::string data_path(const std::string& name) {
@@ -138,12 +140,10 @@ TEST(InverseNormal, MatchesReferenceTable) {
 
 // --- 4. Prices against the closed form ------------------------------------
 
-// The rows of the Black-Scholes reference grid with these spots, maturities and
-// volatilities: 60 rows, each priced as a call and as a put.
-constexpr std::array<double, 3> kGateSpots = {90.0, 100.0, 110.0};
-constexpr std::array<double, 2> kGateMaturities = {0.25, 1.0};
-constexpr std::array<double, 2> kGateVolatilities = {0.2, 0.6};
-constexpr std::size_t kGateRows = 60;
+// The 60 rows of gate_grid.h, each priced as a call and as a put.
+std::vector<GoldenRow> gate_cases() {
+  return deep_pricer::testing::gate_cases(data_path("black_scholes_call.csv"));
+}
 
 constexpr std::size_t kGatePaths = std::size_t{1} << 18;
 constexpr double kMaxZ = 4.0;
@@ -155,21 +155,6 @@ constexpr std::uint64_t kGateSeed = 20261205;
 
 // The central limit theorem behind z needs enough paths to finish in the money.
 constexpr double kMinExpectedInTheMoney = 1000.0;
-
-bool contains(const auto& values, double x) {
-  return std::find(values.begin(), values.end(), x) != values.end();
-}
-
-std::vector<GoldenRow> gate_cases() {
-  std::vector<GoldenRow> cases;
-  for (const GoldenRow& row : deep_pricer::testing::load_golden(data_path("black_scholes_call.csv"))) {
-    if (contains(kGateSpots, row.S) && contains(kGateMaturities, row.T) &&
-        contains(kGateVolatilities, row.sigma)) {
-      cases.push_back(row);
-    }
-  }
-  return cases;
-}
 
 // N(x), for the validity check only. It is not the engine's normal, which is
 // under test.

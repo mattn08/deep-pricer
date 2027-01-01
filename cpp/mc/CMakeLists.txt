@@ -1,5 +1,5 @@
-# The Monte Carlo engine (Step 3). A library rather than part of the executable,
-# like analytic/, so the tests can link against it.
+# The Monte Carlo engine (Steps 3 and 4). A library rather than part of the
+# executable, like analytic/, so the tests can link against it.
 add_library(deep_pricer_mc
   "philox.cpp"
   "philox.h"
@@ -9,6 +9,8 @@ add_library(deep_pricer_mc
   "inverse_normal.h"
   "european.cpp"
   "european.h"
+  "barrier.cpp"
+  "barrier.h"
 )
 
 target_include_directories(deep_pricer_mc PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
