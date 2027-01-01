@@ -13,6 +13,7 @@ namespace deep_pricer::mc {
 		double sigma, std::size_t paths, std::uint64_t seed,
 		std::uint32_t stream) {
 
+		// Welford algorithm for online mean and variance computation
 		std::size_t count = 0;
 		double mean = 0.0;
 		double m2 = 0.0;    // running sum of squared deviations

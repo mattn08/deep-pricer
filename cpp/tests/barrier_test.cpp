@@ -124,7 +124,7 @@ constexpr std::size_t kPathsGateSteps = 4;
 // see it.
 constexpr double kUnpayableRebate = 3.0;
 
-TEST(BarrierPaths, DISABLED_UnreachableBarrierMatchesBlackScholesWithinStandardErrors) {
+TEST(BarrierPaths, UnreachableBarrierMatchesBlackScholesWithinStandardErrors) {
   const std::vector<GoldenRow> cases =
       deep_pricer::testing::gate_cases(data_path("black_scholes_call.csv"));
   ASSERT_EQ(cases.size(), deep_pricer::testing::kGateRows);
@@ -161,7 +161,7 @@ constexpr std::size_t kSameDrawsPaths = 4096;
 // rather than the mean. A disagreement points at the key, the counter or the log step
 // before any statistics are involved. The second seed has bits above 32, so the key's
 // high word is compared too.
-TEST(BarrierPaths, DISABLED_OneStepPricesTheSameDrawsAsTheEuropeanEngine) {
+TEST(BarrierPaths, OneStepPricesTheSameDrawsAsTheEuropeanEngine) {
   const std::vector<GoldenRow> cases =
       deep_pricer::testing::gate_cases(data_path("black_scholes_call.csv"));
   ASSERT_EQ(cases.size(), deep_pricer::testing::kGateRows);
