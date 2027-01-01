@@ -305,7 +305,7 @@ TEST(BarrierBias, GateLeavesOutOnlyRowsWorthNothingWithoutRebate) {
   }
 }
 
-TEST(BarrierBias, DISABLED_DiscreteMonitoringOverpricesByLessAsStepsGrow) {
+TEST(BarrierBias, DiscreteMonitoringOverpricesByLessAsStepsGrow) {
   const std::vector<GoldenRow> rows = bias_gate_rows();
   ASSERT_EQ(rows.size(), kBiasGateRows);
 
