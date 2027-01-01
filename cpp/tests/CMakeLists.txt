@@ -31,6 +31,7 @@ add_executable(deep-pricer-tests
   "tolerance.h"
   "mc_stats_test.cpp"
   "mc_stats.h"
+  "gate_grid.h"
   "mc_test.cpp"
   "cli_test.cpp"
 )
