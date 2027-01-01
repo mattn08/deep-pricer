@@ -34,7 +34,7 @@ have theirs yet.
   (`ZeroVolatilityIsDeterministic`, `ZeroExpiryIsIntrinsic`). The barrier functions
   do not handle either limit; `analytic.h` documents where they stop working.
 
-### 3. Monte Carlo engine, validated against closed form
+### 3. Monte Carlo engine, validated against closed form — done
 
 Decided on 2026-12-05:
 

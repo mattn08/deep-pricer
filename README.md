@@ -214,7 +214,7 @@ agent should absorb.
 
 - [x] **1** — Repo skeleton and CI
 - [x] **2** — Closed-form Black–Scholes and barrier pricers
-- [ ] **3** — Monte Carlo engine, validated against closed form
+- [x] **3** — Monte Carlo engine, validated against closed form
 - [ ] **4** — Path generation, discrete barrier monitoring, Brownian-bridge correction
 - [ ] **5** — Multithreading, thread-count determinism, engine benchmarks
 - [ ] **6** — pybind11 bindings and independent NumPy reference
