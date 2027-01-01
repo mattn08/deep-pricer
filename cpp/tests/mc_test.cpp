@@ -204,7 +204,7 @@ TEST(McEuropean, GateCasesAreNotRareEvents) {
   }
 }
 
-TEST(McEuropean, DISABLED_MatchesClosedFormWithinStandardErrors) {
+TEST(McEuropean, MatchesClosedFormWithinStandardErrors) {
   const std::vector<GoldenRow> cases = gate_cases();
   ASSERT_EQ(cases.size(), kGateRows);
 

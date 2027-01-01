@@ -15,6 +15,11 @@
 
 namespace deep_pricer::mc {
 
+/*
+	Path: 1, 2
+	Thread: 3
+	Time-step: 4
+*/
 using PhiloxCounter = std::array<std::uint32_t, 4>;
 using PhiloxKey = std::array<std::uint32_t, 2>;
 
