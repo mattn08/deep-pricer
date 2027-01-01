@@ -128,7 +128,7 @@ TEST(UniformMap, ExtremeWordsAreStrictlyInsideTheUnitInterval) {
 
 // --- 3. Inverse normal -----------------------------------------------------
 
-TEST(InverseNormal, DISABLED_MatchesReferenceTable) {
+TEST(InverseNormal, MatchesReferenceTable) {
   for (const TableRow& row : load_required("inverse_normal.csv")) {
     SCOPED_TRACE(row.text("label"));
     EXPECT_TRUE(IsClose(deep_pricer::mc::inverse_normal_cdf(row.number("u")),
