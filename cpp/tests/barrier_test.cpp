@@ -4,7 +4,10 @@
 //
 //   1. Paths        with the barrier at +infinity, the up-and-out call on Step 3's 60
 //                   call cases against black_scholes_call: each within 4 standard
-//                   errors, and all their z-scores together by chi-square.
+//                   errors, and all their z-scores together by chi-square. Beside
+//                   it, two checks outside the gate's text that price the same
+//                   draws two ways: one step against price_european, and the two
+//                   monitorings against each other.
 //   2. Bridge       the bridge-corrected up-and-out and up-and-in calls on Haug's
 //                   Table 4-13 rows at 1, 4, 16 and 64 steps against the continuous
 //                   closed forms, the same way: 48 estimates.
@@ -47,6 +50,7 @@ namespace {
 using deep_pricer::mc::BarrierType;
 using deep_pricer::mc::McResult;
 using deep_pricer::mc::Monitoring;
+using deep_pricer::mc::OptionType;
 using deep_pricer::mc::price_up_barrier_call;
 using deep_pricer::testing::GoldenRow;
 using deep_pricer::testing::IsClose;
@@ -145,12 +149,46 @@ TEST(BarrierPaths, DISABLED_UnreachableBarrierMatchesBlackScholesWithinStandardE
   EXPECT_TRUE(ledger.SumOfSquaresWithin(kNormalUpper0p1Percent));
 }
 
-// Not in the gate's text. At H = +infinity the bridge weights every path by one and
-// pays no rebate, so on the same draws it must give the discrete price, to rounding.
-// With this, the check above covers the bridge's paths as well as the discrete ones.
+// The two checks below are not in the gate's text. Each compares two prices of the
+// same draws, so they must agree to rounding, not merely within standard errors.
 constexpr double kSameDrawsRelTolerance = 1e-12;
 constexpr std::size_t kSameDrawsPaths = 4096;
 
+// With the step index counted from 0, one step uses exactly the key and counter that
+// price_european does, {path low, path high, stream, 0}, and the same exact draw of
+// S_T. So with the barrier out of reach the two engines price the same draws, and
+// differ only in rounding: e^(ln S + a) against S e^a, and discounting each path
+// rather than the mean. A disagreement points at the key, the counter or the log step
+// before any statistics are involved. The second seed has bits above 32, so the key's
+// high word is compared too.
+TEST(BarrierPaths, DISABLED_OneStepPricesTheSameDrawsAsTheEuropeanEngine) {
+  const std::vector<GoldenRow> cases =
+      deep_pricer::testing::gate_cases(data_path("black_scholes_call.csv"));
+  ASSERT_EQ(cases.size(), deep_pricer::testing::kGateRows);
+
+  for (const std::uint64_t seed : {kGateSeed, kGateSeed | (std::uint64_t{1} << 40)}) {
+    std::uint32_t stream = 0;
+    for (const GoldenRow& row : cases) {
+      const McResult barrier = price_up_barrier_call(
+          BarrierType::UpAndOut, Monitoring::Discrete, row.S, row.K, kInfinity,
+          kUnpayableRebate, row.T, row.r, row.b, row.sigma, 1, kSameDrawsPaths, seed, stream);
+      const McResult european =
+          deep_pricer::mc::price_european(OptionType::Call, row.S, row.K, row.T, row.r, row.b,
+                                          row.sigma, kSameDrawsPaths, seed, stream);
+      const std::string name = "call " + row.label + ", seed " + std::to_string(seed) +
+                               ", stream " + std::to_string(stream);
+      ASSERT_TRUE(is_finite(barrier) && is_finite(european)) << name;
+      EXPECT_TRUE(IsClose(barrier.price, european.price, kSameDrawsRelTolerance, 0.0, name));
+      EXPECT_TRUE(IsClose(barrier.standard_error, european.standard_error,
+                          kSameDrawsRelTolerance, 0.0, name + ", standard error"));
+      ++stream;
+    }
+  }
+}
+
+// At H = +infinity the bridge weights every path by one and pays no rebate, so on the
+// same draws it must give the discrete price. With this, item 1's check of the
+// discrete prices covers the bridge's paths too.
 TEST(BarrierPaths, DISABLED_UnreachableBarrierGivesTheSamePriceUnderEitherMonitoring) {
   for (const std::size_t steps : {std::size_t{1}, std::size_t{4}, std::size_t{16}}) {
     const McResult discrete = price_up_barrier_call(
