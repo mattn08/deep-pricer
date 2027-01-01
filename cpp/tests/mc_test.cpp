@@ -115,7 +115,7 @@ TEST(Philox, KnownAnswerVectors) {
 
 // --- 2. Uniforms -----------------------------------------------------------
 
-TEST(UniformMap, DISABLED_ExtremeWordsAreStrictlyInsideTheUnitInterval) {
+TEST(UniformMap, ExtremeWordsAreStrictlyInsideTheUnitInterval) {
   const double lowest = deep_pricer::mc::uniform_open01(0U);
   const double highest =
       deep_pricer::mc::uniform_open01(std::numeric_limits<std::uint32_t>::max());
