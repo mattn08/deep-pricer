@@ -5,7 +5,7 @@ A gate is a check against something already trusted: a closed form, a published 
 a high-precision reference or a converged estimate with its standard error. A step is
 done when its gate passes in CI, under every configuration CI runs.
 
-A step's gate is written here before work on the step starts. Steps 4 onwards do not
+A step's gate is written here before work on the step starts. Steps 5 onwards do not
 have theirs yet.
 
 ## Black–Scholes, end to end
@@ -34,7 +34,7 @@ have theirs yet.
   (`ZeroVolatilityIsDeterministic`, `ZeroExpiryIsIntrinsic`). The barrier functions
   do not handle either limit; `analytic.h` documents where they stop working.
 
-### 3. Monte Carlo engine, validated against closed form
+### 3. Monte Carlo engine, validated against closed form — done
 
 Decided on 2026-12-05:
 
@@ -84,6 +84,79 @@ Gate:
    `std::log` may differ in the last place between MSVC and glibc.
 
 ### 4. Path generation, discrete barrier monitoring, Brownian-bridge correction
+
+Decided on 2027-01-01:
+
+- **Paths: exact steps in log space.** m equally spaced monitoring dates, t_i = iT/m,
+  and ln S(t_i) = ln S(t_{i−1}) + (b − σ²/2)Δt + σ√Δt·Z_i with Δt = T/m. The step is
+  exact at every date under Black–Scholes, so the only bias left is the monitoring's.
+  Euler's own bias belongs to Step 11, where Heston has no exact step.
+- **Draws: one Philox call per path per step,** with counter word 3 carrying the step
+  index (`philox.h`). Word 0 gives Z_i; a spare word gives the hit-time uniform below.
+- **Brownian bridge: survival probabilities as weights.** Between two dates with both
+  log prices below h = ln H, the path stays below with probability
+  1 − exp(−2(h − x_{i−1})(h − x_i) / (σ²Δt)). Under Black–Scholes this is exact, so the
+  corrected estimator prices the continuously monitored contract without bias at any m.
+  The payoff is weighted by these probabilities, a conditional expectation, rather than
+  knocked out by a coin flip: that keeps it smooth for Step 7's pathwise Greeks and
+  lowers the variance.
+- **Knock-out rebate: paid at the hit, with the hit time drawn from the bridge.** Step 2
+  fixed the contract as Haug's. The bridge says how likely a crossing is within a step
+  but not when, so the engine draws the hit time from the bridge's first-passage
+  distribution within the step. Paying at the end of the step was set aside: it is
+  biased low by up to rebate·(1 − e^{−rΔt}), 0.12 at one step on Haug's rows. Step 7
+  differentiates through the drawn hit time. A knock-in's rebate is paid at expiry if
+  the barrier was never touched, so it needs only the survival probability.
+- **Uncorrected monitoring: measured and reported, not gated against an approximation.**
+  Knocking out only when a monitoring date is at or past H, and paying the rebate on
+  that date, misses crossings between dates. That bias is what this step exists to
+  show, so it is quantified rather than hidden. The Broadie–Glasserman–Kou shifted
+  barrier, H·e^{0.5826σ√Δt}, is shown beside it but not gated on: it is asymptotic, with
+  no error bound at few steps.
+- **Acceptance: as Step 3, each case within 4 standard errors and a chi-square test on
+  all the z-scores together.**
+
+Gate:
+
+1. **Paths, with the barrier out of reach.** With H = +∞ the up-and-out call is the
+   vanilla. On the 60 call cases of Step 3's grid at m = 4, each with its own stream and
+   2^18 paths, it matches `black_scholes_call`: each |z| ≤ 4, and Σz² inside the 0.1%
+   bounds of χ² with 60 degrees of freedom (about 31.7 and 99.7). This checks the log
+   steps and the per-step counter on their own, and is the barrier → ∞ degenerate case.
+2. **Bridge-corrected prices against the continuous closed form.**
+   - Cases: the 6 c_uo and 6 c_ui rows of Haug (2007), Table 4-13 (S = 100, H = 105,
+     rebate 3, T = 0.5, r = 0.08, b = 0.04, K ∈ {90, 100, 110}, σ ∈ {0.25, 0.30}), each
+     at m ∈ {1, 4, 16, 64}: 48 estimates. The reference is `up_and_out_call` or
+     `up_and_in_call` from Step 2, which match the table to its four decimals.
+   - Each estimate has its own Philox stream and 2^18 paths.
+   - Each estimate: |z| ≤ 4. All together: Σz² inside the 0.1% bounds of χ² with 48
+     degrees of freedom (about 23.2 and 84.1).
+   - The bridge is exact here, so the bounds hold at every m, m = 1 included, with no
+     allowance for the step count. A failure at few steps is a bug, not discretisation.
+3. **Monitoring bias, measured.**
+   - Asserted on the c_uo rows with K < H (K ∈ {90, 100}, both σ) and the rebate set
+     to 0, at m ∈ {4, 16, 64} with 2^16 paths: the uncorrected price exceeds the
+     continuous closed form by more than 4 standard errors, and the excess shrinks from
+     each m to the next by more than 4 standard errors of the difference. With no
+     rebate a missed crossing can only add value, so the sign is certain. At K = 110 a
+     surviving path ends below H < K and pays nothing, so that row is worth exactly 0
+     either way and carries no assertion.
+   - With Haug's rebate the sign is not certain: estimated from the shifted barrier,
+     the bias is positive on K = 90 and negative on K = 100 and 110, and on K = 90 at
+     σ = 0.30 it changes sign between 4 and 16 steps. Those rows are reported, not
+     asserted.
+   - Reported in `reports/step-4-monitoring-bias.md`, regenerated by one command: the
+     bias and its standard error for all 12 of Haug's rows at m ∈ {4, 16, 64, 256},
+     next to the Broadie–Glasserman–Kou estimate.
+4. **Degenerate cases.**
+   - Spot at or past H: the up-and-out returns exactly the rebate, undiscounted, and
+     the up-and-in is within 4 standard errors of `black_scholes_call`, as `analytic.h`
+     states for the closed forms.
+   - In-out parity, path by path: with the rebate 0, the same seed, stream and m, the
+     up-and-out plus the up-and-in equals the H = +∞ price to a relative 1e-12.
+5. **Determinism.** As Step 3: the same seed and stream give bit-identical prices at
+   every m, and a different seed or stream gives a different price. Thread count
+   arrives in Step 5.
 
 ### 5. Multithreading, thread-count determinism, engine benchmarks
 
