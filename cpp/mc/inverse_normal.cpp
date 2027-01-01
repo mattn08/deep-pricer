@@ -65,6 +65,8 @@ namespace deep_pricer::mc {
 	constexpr double kF7 = 2.04426310338993978564e-15;
 	// Hash sum EF: 47.52583317549289671629
 
+	namespace {
+
 	constexpr double A(double r) {
 		return ((((((kA7 * r + kA6) * r + kA5) * r + kA4) * r + kA3) * r + kA2) * r + kA1) * r + kA0;
 	}
@@ -89,6 +91,11 @@ namespace deep_pricer::mc {
 		return ((((((kF7 * r + kF6) * r + kF5) * r + kF4) * r + kF3) * r + kF2) * r + kF1) * r + 1.0;
 	}
 
+	}  // namespace
+
+	// Outside the contract 0 < u < 1 the result is NaN, never a finite value: at u = 0 or 1,
+	// r is infinite and E(r) / F(r) is inf / inf; beyond them the log of a negative gives NaN.
+	// uniform_open01 never produces any of these.
 	double inverse_normal_cdf(double u) {
 		const double q = u - 0.5;
 
@@ -98,15 +105,17 @@ namespace deep_pricer::mc {
 		}
 
 		const bool below_median = q < 0.0;
-		const double r = std::sqrt(-std::log(below_median ? u : 1 - u));
+		const double r = std::sqrt(-std::log(below_median ? u : 1.0 - u));
+		double z = 0.0;
 		if (r <= kSplit2) {
 			const double r2 = r - kConst2;
-			return (below_median ? -1 : 1) * C(r2) / D(r2);
+			z = C(r2) / D(r2);
 		}
 		else {
 			const double r2 = r - kSplit2;
-			return (below_median ? -1 : 1) * E(r2) / F(r2);
+			z = E(r2) / F(r2);
 		}
+		return below_median ? -z : z;
 	}
 
 }  // namespace deep_pricer::mc
