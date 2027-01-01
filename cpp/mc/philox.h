@@ -15,11 +15,8 @@
 
 namespace deep_pricer::mc {
 
-/*
-	Path: 1, 2
-	Thread: 3
-	Time-step: 4
-*/
+// Counter words: 0 and 1 the path index (low, high), 2 the stream, 3 the time step.
+// Never the thread: results must not depend on how paths are split across threads.
 using PhiloxCounter = std::array<std::uint32_t, 4>;
 using PhiloxKey = std::array<std::uint32_t, 2>;
 

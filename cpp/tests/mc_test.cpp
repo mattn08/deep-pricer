@@ -10,9 +10,8 @@
 //   5. Determinism  the same seed gives the same bits; a different seed or stream
 //                   gives a different price.
 //
-// A test prefixed DISABLED_ is waiting for its piece of cpp/mc/ to replace the
-// stub there. Enable each as its piece lands. GateCasesAreNotRareEvents needs no
-// engine and runs now.
+// Every item is enabled. GateCasesAreNotRareEvents needs no engine: it checks
+// the grid itself.
 //
 // A failure is diagnosed, never re-seeded away or passed by loosening a bound.
 
@@ -243,7 +242,7 @@ McResult price_at_the_money(std::uint64_t seed, std::uint32_t stream) {
 
 // Bit for bit, not merely equal: a reordered sum can change the last bit, and the
 // gate claims more than agreement to rounding.
-TEST(McDeterminism, DISABLED_SameSeedAndStreamAreBitIdentical) {
+TEST(McDeterminism, SameSeedAndStreamAreBitIdentical) {
   const McResult first = price_at_the_money(kGateSeed, 0);
   const McResult second = price_at_the_money(kGateSeed, 0);
   // Two NaNs can share their bits, so finiteness is checked first.
@@ -253,7 +252,7 @@ TEST(McDeterminism, DISABLED_SameSeedAndStreamAreBitIdentical) {
             std::bit_cast<std::uint64_t>(second.standard_error));
 }
 
-TEST(McDeterminism, DISABLED_DifferentSeedGivesDifferentPrice) {
+TEST(McDeterminism, DifferentSeedGivesDifferentPrice) {
   const McResult first = price_at_the_money(kGateSeed, 0);
   const McResult other = price_at_the_money(kGateSeed + 1, 0);
   // NaN differs from everything, itself included, so finiteness is checked first.
@@ -264,7 +263,7 @@ TEST(McDeterminism, DISABLED_DifferentSeedGivesDifferentPrice) {
 // Not in the gate's text, but the chi-square test assumes it: if the stream were
 // ignored, the 120 estimates would share their draws and their z-scores would
 // not be independent.
-TEST(McDeterminism, DISABLED_DifferentStreamGivesDifferentPrice) {
+TEST(McDeterminism, DifferentStreamGivesDifferentPrice) {
   const McResult first = price_at_the_money(kGateSeed, 0);
   const McResult other = price_at_the_money(kGateSeed, 1);
   ASSERT_TRUE(std::isfinite(first.price) && std::isfinite(other.price));
