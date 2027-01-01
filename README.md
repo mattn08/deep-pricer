@@ -90,10 +90,15 @@ Tolerances are never loosened to make a discrepancy disappear.
 
 ### Brownian-bridge barrier handling, doing two jobs
 
-Discretely-monitored paths systematically miss barrier crossings between time steps, which
-biases the price upward relative to the continuously-monitored contract. The Brownian
-bridge gives the probability of crossing between two observed points, which corrects that
-bias.
+Discretely-monitored paths miss barrier crossings between time steps, so their price differs
+from the continuously-monitored contract's, by an amount that shrinks roughly as 1/√m for m
+steps. The sign depends on the contract. Without a rebate, a missed crossing can only keep
+a knock-out alive, so the up-and-out is overpriced. With a rebate paid at the hit, a missed
+or late-seen crossing also withholds or delays the rebate: on Haug's six up-and-out rows,
+the shifted-barrier estimate of the error is negative on four and changes sign on a fifth
+as steps are added (`docs/build-order.md`, Step 4). The Brownian bridge gives the
+probability of crossing between two observed points, which removes the bias, exactly under
+Black–Scholes.
 
 The same construction solves a second problem. The knock-out indicator is not
 differentiable, so pathwise sensitivities of a hard indicator are useless. Replacing the
