@@ -14,13 +14,13 @@ PhiloxCounter philox4x32_10(PhiloxCounter counter, PhiloxKey key) {
 			key[0] += kWeyl0;
 			key[1] += kWeyl1;
 		}
-		const std::uint64_t p0 = kMul0 * static_cast<std::int64_t>(counter[0]);
-		const std::uint64_t p1 = kMul1 * static_cast<std::int64_t>(counter[2]);
+		const std::uint64_t p0 = kMul0 * static_cast<std::uint64_t>(counter[0]);
+		const std::uint64_t p1 = kMul1 * static_cast<std::uint64_t>(counter[2]);
 
 		const std::uint32_t hi0 = p0 >> 32;
-		const std::uint32_t lo0 = static_cast<std::int32_t>(p0);
+		const std::uint32_t lo0 = static_cast<std::uint32_t>(p0);
 		const std::uint32_t hi1 = p1 >> 32;
-		const std::uint32_t lo1 = static_cast<std::int32_t>(p1);
+		const std::uint32_t lo1 = static_cast<std::uint32_t>(p1);
 
 		counter[0] = hi1 xor counter[1] xor key[0];
 		counter[1] = lo1;
