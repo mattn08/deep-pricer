@@ -7,7 +7,23 @@
 
 namespace deep_pricer::mc {
 
-	McResult price_up_barrier_call(BarrierType type, Monitoring, double S, double K,
+	inline double crossing_probability(Monitoring monitoring, double x_prev, double x, double h, double c) {
+	
+		if (monitoring == Monitoring::Discrete) {
+			return (x >= h) ? 1.0 : 0.0;
+		}
+		else { // BrownianBridge
+			if (x_prev < h && x < h) {
+				return std::exp(-c * (h - x_prev) * (h - x));
+			}
+			else {
+				return 1.0; // If either x_prev or x is above the barrier, crossing has occurred
+			}
+		}
+	}
+
+
+	McResult price_up_barrier_call(BarrierType type, Monitoring monitoring, double S, double K,
 		double H, double rebate, double T, double r, double b,
 		double sigma, std::size_t steps, std::size_t paths,
 		std::uint64_t seed, std::uint32_t stream) {
@@ -29,6 +45,7 @@ namespace deep_pricer::mc {
 		const double volatility = sigma * std::sqrt(dt);
 		const double x0 = std::log(S);
 		const double log_H = std::log(H);
+		const double c = 2 / (volatility * volatility * dt);
 
 		// Welford algorithm for online mean and variance computation
 		std::size_t count = 0;
@@ -38,32 +55,37 @@ namespace deep_pricer::mc {
 		for (std::size_t path = 0; path < paths; ++path) {
 			const std::uint64_t index = path;
 			double x = x0;
-			bool hit = already_hit;
+			double survival = already_hit ? 0.0 : 1.0;
 			double payoff = 0.0;
+			double rebate_value = 0.0;
 
-			for (std::size_t step = 0; step < steps; ++step) {
-
+			for (std::size_t step = 0; step < steps; ++step) {				
 				const PhiloxCounter counter = { static_cast<std::uint32_t>(index), static_cast<std::uint32_t>(index >> 32),
 					stream, static_cast<std::uint32_t>(step) };
 
-				auto z = inverse_normal_cdf(uniform_open01(philox4x32_10(counter, key)[0]));
+				const double x_prev = x;
+				auto z = inverse_normal_cdf(uniform_open01(philox4x32_10(counter, key)[0]));				
 				x += drift + volatility * z;
+				auto p = crossing_probability(monitoring, x_prev, x, log_H, c);
 
-				if (!hit && x >= log_H) {
-					hit = true;
-					if (type == BarrierType::UpAndOut) {
-						payoff = rebate * std::exp(-r * dt * (static_cast<double>(step) + 1));
-						break;  // No need to continue the path, it's knocked out
-					}
+				if (type == BarrierType::UpAndOut) {
+					rebate_value += survival * p * rebate * std::exp(-r * dt * (static_cast<double>(step) + 1)); // placeholder time, piece 4
+				}
+				survival *= 1.0 - p;
+
+				if (type == BarrierType::UpAndOut && survival == 0.0) {
+					break;  // No need to continue the path, it's knocked out
 				}
 			}
 
 			const double discounting = std::exp(-r * T);
-			if (type == BarrierType::UpAndOut && !hit) {
-				payoff = discounting * std::max(std::exp(x) - K, 0.0);
+			const double vanilla = std::max(exp(x) - K, 0.0);
+
+			if (type == BarrierType::UpAndOut) {
+				payoff = rebate_value + survival * vanilla;
 			}
 			else if (type == BarrierType::UpAndIn) {
-				payoff = hit ? discounting * std::max(std::exp(x) - K, 0.0) : discounting * rebate;
+				payoff = (1 - survival) * vanilla + survival * discounting * rebate; // If it never hit, it pays the rebate at expiry
 			}
 
 			count++;
