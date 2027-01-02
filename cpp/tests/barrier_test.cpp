@@ -14,7 +14,9 @@
 //   3. Bias         discrete monitoring, rebate 0, prices above the closed form, by
 //                   less as the steps grow. The full table is a report, not a test:
 //                   cpp/reports/monitoring_bias.cpp.
-//   4. Degenerate   spot at or past the barrier; in-out parity path by path.
+//   4. Degenerate   spot at or past the barrier; in-out parity path by path. Beside
+//                   them, one check outside the gate's text: a knock-in that can
+//                   never knock in is its rebate, discounted from expiry.
 //   5. Determinism  the same seed and stream give the same bits at every step count;
 //                   a different seed or stream gives a different price.
 //
@@ -379,6 +381,28 @@ TEST(BarrierDegenerate, KnockInAtOrPastTheBarrierIsTheVanilla) {
                                std::to_string(stream);
       EXPECT_TRUE(WithinStandardErrors(estimate(result), reference, kMaxZ, name));
       ++stream;
+    }
+  }
+}
+
+// The other end of the knock-in: at H = +infinity nothing knocks in, so every path
+// pays the rebate at expiry, the same amount whatever its draws. No randomness
+// reaches the price, so the standard error is exactly 0. The price is checked to
+// rounding, not bit for bit, because the engine may form e^{-rT} in another order.
+// The bridge gate cannot stand in for this: at 2^18 paths it passes an undiscounted
+// rebate (about 0.9 standard errors on each up-and-in estimate).
+constexpr double kDiscountedRebateRelTolerance = 1e-12;
+
+TEST(BarrierDegenerate, KnockInThatCannotKnockInIsTheRebateDiscountedFromExpiry) {
+  const double reference = kHaugRebate * std::exp(-kHaugR * kHaugT);
+  for (const Monitoring monitoring : kMonitorings) {
+    for (const std::size_t steps : {std::size_t{1}, kDegenerateSteps}) {
+      const McResult result = price_up_barrier_call(
+          BarrierType::UpAndIn, monitoring, kHaugS, kHaugK, kInfinity, kHaugRebate, kHaugT,
+          kHaugR, kHaugB, kHaugSigma, steps, kDegeneratePaths, kGateSeed, 0);
+      const std::string name = name_of(monitoring) + ", " + std::to_string(steps) + " steps";
+      EXPECT_TRUE(IsClose(result.price, reference, kDiscountedRebateRelTolerance, 0.0, name));
+      EXPECT_EQ(result.standard_error, 0.0) << name;
     }
   }
 }
