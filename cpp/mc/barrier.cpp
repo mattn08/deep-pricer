@@ -80,13 +80,14 @@ namespace deep_pricer::mc {
 				}
 			}
 
-			const double vanilla = std::exp(-r * T) * std::max(std::exp(x) - K, 0.0);
+			const double discounting = std::exp(-r * T);
+			const double vanilla = discounting * std::max(std::exp(x) - K, 0.0);
 
 			if (type == BarrierType::UpAndOut) {
 				payoff = rebate_value + survival * vanilla;
 			}
 			else if (type == BarrierType::UpAndIn) {
-				payoff = (1 - survival) * vanilla + survival * rebate; // If it never hit, it pays the rebate at expiry
+				payoff = (1 - survival) * vanilla + survival * discounting * rebate; // If it never hit, it pays the rebate at expiry
 			}
 
 			count++;
