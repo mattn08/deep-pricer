@@ -7,17 +7,19 @@
 
 namespace deep_pricer::mc {
 
-	inline double crossing_probability(Monitoring monitoring, double x_prev, double x, double h, double c) {
-	
-		if (monitoring == Monitoring::Discrete) {
-			return (x >= h) ? 1.0 : 0.0;
-		}
-		else { // BrownianBridge
-			if (x_prev < h && x < h) {
-				return std::exp(-c * (h - x_prev) * (h - x));
+	namespace {
+		double crossing_probability(Monitoring monitoring, double x_prev, double x, double h, double c) {
+
+			if (monitoring == Monitoring::Discrete) {
+				return (x >= h) ? 1.0 : 0.0;
 			}
-			else {
-				return 1.0; // If either x_prev or x is above the barrier, crossing has occurred
+			else { // BrownianBridge
+				if (x_prev < h && x < h) {
+					return std::exp(-c * (h - x_prev) * (h - x));
+				}
+				else {
+					return 1.0; // If either x_prev or x is above the barrier, crossing has occurred
+				}
 			}
 		}
 	}
@@ -45,7 +47,7 @@ namespace deep_pricer::mc {
 		const double volatility = sigma * std::sqrt(dt);
 		const double x0 = std::log(S);
 		const double log_H = std::log(H);
-		const double c = 2 / (volatility * volatility * dt);
+		const double c = 2 / (volatility * volatility);
 
 		// Welford algorithm for online mean and variance computation
 		std::size_t count = 0;
@@ -59,12 +61,12 @@ namespace deep_pricer::mc {
 			double payoff = 0.0;
 			double rebate_value = 0.0;
 
-			for (std::size_t step = 0; step < steps; ++step) {				
+			for (std::size_t step = 0; step < steps; ++step) {
 				const PhiloxCounter counter = { static_cast<std::uint32_t>(index), static_cast<std::uint32_t>(index >> 32),
 					stream, static_cast<std::uint32_t>(step) };
 
 				const double x_prev = x;
-				auto z = inverse_normal_cdf(uniform_open01(philox4x32_10(counter, key)[0]));				
+				auto z = inverse_normal_cdf(uniform_open01(philox4x32_10(counter, key)[0]));
 				x += drift + volatility * z;
 				auto p = crossing_probability(monitoring, x_prev, x, log_H, c);
 
@@ -78,14 +80,13 @@ namespace deep_pricer::mc {
 				}
 			}
 
-			const double discounting = std::exp(-r * T);
-			const double vanilla = std::max(exp(x) - K, 0.0);
+			const double vanilla = std::exp(-r * T) * std::max(std::exp(x) - K, 0.0);
 
 			if (type == BarrierType::UpAndOut) {
 				payoff = rebate_value + survival * vanilla;
 			}
 			else if (type == BarrierType::UpAndIn) {
-				payoff = (1 - survival) * vanilla + survival * discounting * rebate; // If it never hit, it pays the rebate at expiry
+				payoff = (1 - survival) * vanilla + survival * rebate; // If it never hit, it pays the rebate at expiry
 			}
 
 			count++;
