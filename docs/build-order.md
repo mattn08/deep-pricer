@@ -116,6 +116,19 @@ Decided on 2027-01-01:
 - **Acceptance: as Step 3, each case within 4 standard errors and a chi-square test on
   all the z-scores together.**
 
+Decided on 2027-01-02:
+
+- **Hit time: drawn by inverse transform, from one uniform.** With α = h − x_{i−1} and
+  β = h − x_i, given the step's ends and a crossing, u = τ/(Δt − τ) is inverse Gaussian
+  with mean α/|β| and shape α²/(σ²Δt); its CDF in τ is a sum of two normal CDFs divided
+  by the step's crossing probability. τ solves CDF(τ) = U for the uniform from counter
+  word 1, by Newton kept inside a bracket, bisecting whenever a step leaves it, until a
+  step moves τ by no more than a few ulps of Δt: no tunable tolerance. At a fixed U, τ
+  moves smoothly with the inputs, which Step 7 needs to differentiate through it.
+  Michael–Schucany–Haas samples the same law in closed form, with no root-finding, but
+  after its normal draw a uniform picks one of two roots: τ jumps as the inputs move,
+  and a pathwise derivative through it would be biased.
+
 Gate:
 
 1. **Paths, with the barrier out of reach.** With H = +∞ the up-and-out call is the
